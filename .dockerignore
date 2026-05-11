@@ -1,0 +1,10 @@
+.git
+.idea
+.vscode
+.github
+cmd/accrual/accrual_darwin_amd64
+cmd/accrual/accrual_darwin_arm64
+cmd/accrual/accrual_windows_amd64
+cmd/accrual/accrual_windows_amd64.exe
+*.log
+*.exe
