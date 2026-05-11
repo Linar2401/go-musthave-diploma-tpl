@@ -3,24 +3,37 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
 	"github.com/Linar2401/go-musthave-diploma-tpl/internal/auth"
-	"github.com/Linar2401/go-musthave-diploma-tpl/internal/storage"
+	"github.com/Linar2401/go-musthave-diploma-tpl/internal/domain"
 	"github.com/go-chi/chi/v5"
 	"go.uber.org/zap"
 )
 
+// Storage описывает контракт, который хендлеры ожидают от слоя хранения.
+// Использование интерфейса позволяет подменять реализацию в тестах.
+type Storage interface {
+	CreateUser(ctx context.Context, login, passwordHash string) (*domain.User, error)
+	UserByLogin(ctx context.Context, login string) (*domain.User, error)
+	CreateOrder(ctx context.Context, number string, userID int64) error
+	OrdersByUser(ctx context.Context, userID int64) ([]domain.Order, error)
+	Balance(ctx context.Context, userID int64) (*domain.Balance, error)
+	Withdraw(ctx context.Context, userID int64, orderNumber string, sum float64) error
+	WithdrawalsByUser(ctx context.Context, userID int64) ([]domain.Withdrawal, error)
+}
+
 // Handlers — обёртка над зависимостями HTTP-уровня.
 type Handlers struct {
-	storage *storage.Storage
+	storage Storage
 	auth    *auth.Manager
 	logger  *zap.Logger
 }
 
 // New создаёт набор хендлеров.
-func New(s *storage.Storage, a *auth.Manager, logger *zap.Logger) *Handlers {
+func New(s Storage, a *auth.Manager, logger *zap.Logger) *Handlers {
 	return &Handlers{storage: s, auth: a, logger: logger}
 }
 

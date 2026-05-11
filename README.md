@@ -58,6 +58,19 @@ internal/domain/  — доменные типы
 
 ## Тесты
 
+Юнит-тесты (без БД):
+
 ```powershell
 go test ./...
 ```
+
+Интеграционные тесты для пакета `internal/storage` запускаются на реальной
+PostgreSQL. Поднятие БД через `docker compose up -d postgres`, затем:
+
+```powershell
+$env:TEST_DATABASE_URI = "postgres://gophermart:gophermart@localhost:5433/gophermart?sslmode=disable"
+go test ./... -count=1 -cover
+```
+
+Покрытие по пакетам: `auth` 94%, `config` 95%, `handlers` 81%, `luhn` 100%,
+`accrual` 80%, `storage` 77%.

@@ -8,9 +8,15 @@ import (
 	"time"
 
 	"github.com/Linar2401/go-musthave-diploma-tpl/internal/domain"
-	"github.com/Linar2401/go-musthave-diploma-tpl/internal/storage"
 	"go.uber.org/zap"
 )
+
+// WorkerStorage описывает методы хранилища, нужные воркеру.
+// Использование интерфейса упрощает тестирование без БД.
+type WorkerStorage interface {
+	PendingOrders(ctx context.Context, limit int) ([]domain.Order, error)
+	ApplyAccrual(ctx context.Context, number string, status domain.OrderStatus, accrual *float64) error
+}
 
 // pollBatchSize — сколько заказов берём в работу за один тик.
 const pollBatchSize = 50
@@ -24,7 +30,7 @@ const pollInterval = 2 * time.Second
 // Worker периодически опрашивает БД на предмет необработанных заказов и
 // обновляет их статусы данными из accrual-системы.
 type Worker struct {
-	storage *storage.Storage
+	storage WorkerStorage
 	client  *Client
 	logger  *zap.Logger
 
@@ -34,7 +40,7 @@ type Worker struct {
 }
 
 // NewWorker создаёт нового воркера.
-func NewWorker(s *storage.Storage, c *Client, logger *zap.Logger) *Worker {
+func NewWorker(s WorkerStorage, c *Client, logger *zap.Logger) *Worker {
 	return &Worker{storage: s, client: c, logger: logger}
 }
 
