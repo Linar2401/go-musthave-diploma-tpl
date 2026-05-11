@@ -1,25 +1,63 @@
-# go-musthave-diploma-tpl
+# Gophermart — накопительная система лояльности
 
-Шаблон репозитория для индивидуального дипломного проекта курса «Go-разработчик»
+Реализация HTTP API накопительной системы лояльности «Гофермарт».
 
-# Начало работы
+## Стек
 
-1. Склонируйте репозиторий в любую подходящую директорию на вашем компьютере.
-2. В корне репозитория выполните команду `go mod init <name>` (где `<name>` — адрес вашего репозитория на GitHub без
-   префикса `https://`) для создания модуля
+- Go 1.25, `chi` для роутинга, `pgx/v5` для PostgreSQL.
+- JWT-аутентификация (заголовок `Authorization: Bearer ...`), пароли — bcrypt.
+- Фоновый воркер опрашивает внешнюю accrual-систему и обновляет статусы заказов.
+- PostgreSQL запускается через Docker Compose.
 
-# Обновление шаблона
-
-Чтобы иметь возможность получать обновления автотестов и других частей шаблона, выполните команду:
-
-```
-git remote add -m master template https://github.com/yandex-praktikum/go-musthave-diploma-tpl.git
-```
-
-Для обновления кода автотестов выполните команду:
+## Структура
 
 ```
-git fetch template && git checkout template/master .github
+cmd/gophermart/   — точка входа сервиса
+cmd/accrual/      — поставляемый бинарь accrual-системы (внешняя зависимость)
+internal/config/  — флаги и переменные окружения
+internal/auth/    — bcrypt, JWT, HTTP-middleware
+internal/storage/ — PostgreSQL + миграции (идемпотентные)
+internal/handlers/— HTTP-хендлеры API
+internal/accrual/ — клиент к accrual-системе и фоновый воркер
+internal/luhn/    — валидатор номера заказа
+internal/domain/  — доменные типы
 ```
 
-Затем добавьте полученные изменения в свой репозиторий.
+## Конфигурация
+
+| Флаг | Переменная окружения      | Значение по умолчанию     | Описание                        |
+|------|---------------------------|---------------------------|---------------------------------|
+| `-a` | `RUN_ADDRESS`             | `:8080`                   | Адрес и порт HTTP-сервера       |
+| `-d` | `DATABASE_URI`            | —                         | DSN PostgreSQL (обязательно)    |
+| `-r` | `ACCRUAL_SYSTEM_ADDRESS`  | —                         | Базовый URL accrual-системы     |
+| —    | `JWT_SECRET`              | `change-me-in-production` | Секрет для подписи JWT          |
+
+## Запуск
+
+1. Поднять PostgreSQL:
+
+   ```powershell
+   docker compose up -d
+   ```
+
+   DSN по умолчанию: `postgres://gophermart:gophermart@localhost:5432/gophermart?sslmode=disable`
+
+2. Запустить accrual-систему (из поставки):
+
+   ```powershell
+   .\cmd\accrual\accrual_windows_amd64.exe -a :8090
+   ```
+
+3. Запустить сервис:
+
+   ```powershell
+   $env:DATABASE_URI = "postgres://gophermart:gophermart@localhost:5432/gophermart?sslmode=disable"
+   $env:ACCRUAL_SYSTEM_ADDRESS = "http://localhost:8090"
+   go run ./cmd/gophermart -a :8081
+   ```
+
+## Тесты
+
+```powershell
+go test ./...
+```

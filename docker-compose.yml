@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gophermart-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gophermart
+      POSTGRES_PASSWORD: gophermart
+      POSTGRES_DB: gophermart
+    ports:
+      - "5433:5432"
+    volumes:
+      - gophermart-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gophermart -d gophermart"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  accrual:
+    image: debian:bookworm-slim
+    container_name: gophermart-accrual
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./cmd/accrual/accrual_linux_amd64:/app/accrual:ro
+    command: ["/app/accrual", "-a", ":8080"]
+    ports:
+      - "8090:8080"
+
+  gophermart:
+    build: .
+    container_name: gophermart-app
+    restart: unless-stopped
+    environment:
+      RUN_ADDRESS: ":8080"
+      DATABASE_URI: "postgres://gophermart:gophermart@postgres:5432/gophermart?sslmode=disable"
+      ACCRUAL_SYSTEM_ADDRESS: "http://accrual:8080"
+      JWT_SECRET: "local-dev-secret"
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      accrual:
+        condition: service_started
+
+volumes:
+  gophermart-pgdata:
